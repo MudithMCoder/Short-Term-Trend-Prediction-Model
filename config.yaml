@@ -27,6 +27,15 @@ features:
   PRICE_SCALED: [Open, High, Low, Close, ATR, EMA20, MACD]            # USD-valued: divided by the window's last Close
   clip: 5                    # RobustScaler output clipped to [-clip, clip] (CLAUDE.md 4.4)
 
+seeds: [0, 1, 2]             # every experiment runs on these (CLAUDE.md 4.11)
+
+model:
+  n_classes: 4               # fall_plus, fall, rise, rise_plus (src/labels.py CLASS_NAMES)
+  grid:                      # CLAUDE.md 4.9 search: 2 x 2 x 2 = 8 architectures
+    filters: [[16, 32, 16], [32, 64, 32]]
+    kernels: [[7, 5, 3], [5, 3, 3]]
+    dropout: [0.2, 0.4]
+
 models:
   scaler_path: models/scaler.joblib  # fitted once on meta-training-region windows; loaded everywhere else
 

@@ -14,3 +14,7 @@ One line per deviation, added when it is made.
   quota. Imbalance is handled by capped class weights instead.
 - Scaling: after per-window normalisation, a RobustScaler (median/IQR) fitted on meta-training-region windows only, clipped to [-5, 5]; the paper states no scaling.
 - Task shape: each task is a 30-day support + 3-day gap + 7-day query slice of BTC; the paper uses a one-year support set and a one-month query set per stock.
+- Network: only FCN (the paper also tests ResNet and TCN). The paper gives no FCN layer details, so the standard
+  time-series FCN layout (Wang et al., 2017) is used, scaled down to 16-64 filters and kernels 7/5/3 or 5/3/3 (about
+  4k-19k parameters) for ~360 samples.
+- Input: 9 features per day (the paper uses 15); the window length is covered above.
