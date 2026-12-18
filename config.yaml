@@ -10,6 +10,7 @@ data:
   labeled_path: data/interim/btc_usd_labeled.csv
   model_table_path: data/processed/btc_usd_model_table.csv
   ohlcv_path: data/processed/btc_usd_ohlcv.csv   # raw prices for backtesting.py
+  windows_path: data/processed/btc_usd_windows.npz  # scaled (N, W, F) windows + y + dates (Phase 3)
   force_refresh: false       # true = ignore the cached raw CSV and download again
 
 indicators:
@@ -24,6 +25,10 @@ features:
   window: 14                 # days per sample (CLAUDE.md 4.5; paper uses 22)
   FEATURES: [Open, High, Low, Close, ATR, EMA20, MACD, ROC10, WILLR]   # model input order; no new columns (brief)
   PRICE_SCALED: [Open, High, Low, Close, ATR, EMA20, MACD]            # USD-valued: divided by the window's last Close
+  clip: 5                    # RobustScaler output clipped to [-clip, clip] (CLAUDE.md 4.4)
+
+models:
+  scaler_path: models/scaler.joblib  # fitted once on meta-training-region windows; loaded everywhere else
 
 timeline:
   meta_train_end: 2026-04-30 # meta-training region = data.start .. this date (CLAUDE.md 4.5)

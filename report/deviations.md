@@ -9,3 +9,7 @@ One line per deviation, added when it is made.
 - Normalisation: the paper feeds raw OHLC plus indicators and states no normalisation; here each 14-day window's
   USD-valued columns (O, H, L, C, ATR, EMA20, MACD) are divided by the window's last Close, so BTC's price level
   does not leak into the input. ROC10 and WILLR stay as-is. No new feature columns are created.
+- Task support set: fixed 30-day time slices with no per-class quota, instead of the paper's 20 sampled records per
+  class per stock; BTC has too few rise_plus/fall_plus days (7 and 5 in the meta-training region) for any per-class
+  quota. Imbalance is handled by capped class weights instead.
+- Scaling: after per-window normalisation, a RobustScaler (median/IQR) fitted on meta-training-region windows only, clipped to [-5, 5]; the paper states no scaling.
