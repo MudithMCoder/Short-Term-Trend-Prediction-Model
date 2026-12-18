@@ -1,0 +1,9 @@
+data:
+  ticker: BTC-USD
+  interval: 1d
+  start: 2025-12-01          # first day of the main (official) year
+  end: 2026-11-30            # last day of the main year, inclusive
+  warmup_days: 60            # indicator history before start: 2025-10-02 .. 2025-11-30
+  raw_path: data/raw/btc_usd_raw.csv
+  clean_path: data/interim/btc_usd_clean.csv
+  force_refresh: false       # true = ignore the cached raw CSV and download again
