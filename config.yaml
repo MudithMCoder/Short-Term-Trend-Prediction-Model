@@ -8,6 +8,8 @@ data:
   clean_path: data/interim/btc_usd_clean.csv
   indicators_path: data/interim/btc_usd_indicators.csv
   labeled_path: data/interim/btc_usd_labeled.csv
+  model_table_path: data/processed/btc_usd_model_table.csv
+  ohlcv_path: data/processed/btc_usd_ohlcv.csv   # raw prices for backtesting.py
   force_refresh: false       # true = ignore the cached raw CSV and download again
 
 indicators:
@@ -17,6 +19,11 @@ indicators:
   macd: [12, 26]             # fast, slow (MACD line only; no signal/histogram)
   roc: 10
   willr: 14
+
+features:
+  window: 14                 # days per sample (CLAUDE.md 4.5; paper uses 22)
+  FEATURES: [Open, High, Low, Close, ATR, EMA20, MACD, ROC10, WILLR]   # model input order; no new columns (brief)
+  PRICE_SCALED: [Open, High, Low, Close, ATR, EMA20, MACD]            # USD-valued: divided by the window's last Close
 
 timeline:
   meta_train_end: 2026-04-30 # meta-training region = data.start .. this date (CLAUDE.md 4.5)
