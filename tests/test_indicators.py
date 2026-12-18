@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.indicators import add_indicators, willr
+from src.indicators import add_indicators, drop_warmup_nans, willr
 
 CFG = {"indicators": {"atr": 2, "ema": 2, "macd": [2, 3, 2], "roc": 2, "willr": 3}}
 REAL_CFG = {"indicators": {"atr": 14, "ema": 20, "macd": [12, 26, 9], "roc": 10, "willr": 14}}
@@ -61,3 +61,15 @@ def test_willr_range_and_flat_guard():
     assert len(w) > 0 and w.between(-100, 0).all()
     flat = pd.DataFrame({"High": 5.0, "Low": 5.0, "Close": 5.0}, index=range(5))
     assert willr(flat, 3).isna().all()  # zero range -> NaN, never inf
+
+
+def test_drop_warmup_nans():
+    out = drop_warmup_nans(add_indicators(random_walk(), REAL_CFG))
+    assert not out.isna().any().any()
+    assert out.index[0] == pd.Timestamp("2026-01-01") + pd.Timedelta(days=33)  # MACD signal: 26 + 9 - 2 rows
+    assert (out.index.to_series().diff().dropna() == pd.Timedelta(days=1)).all()  # no calendar gaps
+
+    df = add_indicators(random_walk(), REAL_CFG)
+    df.iloc[50, df.columns.get_loc("ATR")] = np.nan  # NaN after warm-up
+    with pytest.raises(ValueError, match="NaN after warm-up"):
+        drop_warmup_nans(df)

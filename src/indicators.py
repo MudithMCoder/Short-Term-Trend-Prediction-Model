@@ -59,3 +59,16 @@ def warmup_report(df: pd.DataFrame, cols: list[str], main_start) -> pd.DataFrame
         raise ValueError(f"Indicators not valid from {main_start.date()}: {list(bad.index)}. "
                          f"Increase data.warmup_days or check the input.\n{bad}")
     return rep
+
+
+def drop_warmup_nans(df: pd.DataFrame) -> pd.DataFrame:
+    """Drop the leading rows where any indicator is still warming up (NaN).
+
+    Raises if a NaN appears after that point: dropping it would leave a gap in the daily calendar.
+    """
+    first_all_valid = df.apply(pd.Series.first_valid_index).max()
+    out = df.loc[first_all_valid:]
+    bad = out.index[out.isna().any(axis=1)]
+    if len(bad):
+        raise ValueError(f"NaN after warm-up on {[str(d.date()) for d in bad]}; not dropping (would leave gaps).")
+    return out
