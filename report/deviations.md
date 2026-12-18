@@ -13,3 +13,4 @@ One line per deviation, added when it is made.
   class per stock; BTC has too few rise_plus/fall_plus days (7 and 5 in the meta-training region) for any per-class
   quota. Imbalance is handled by capped class weights instead.
 - Scaling: after per-window normalisation, a RobustScaler (median/IQR) fitted on meta-training-region windows only, clipped to [-5, 5]; the paper states no scaling.
+- Task shape: each task is a 30-day support + 3-day gap + 7-day query slice of BTC; the paper uses a one-year support set and a one-month query set per stock.

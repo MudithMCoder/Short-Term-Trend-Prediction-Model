@@ -32,6 +32,18 @@ models:
 
 timeline:
   meta_train_end: 2026-04-30 # meta-training region = data.start .. this date (CLAUDE.md 4.5)
+  mock_month: "2026-04"     # practice test month for choosing epochs/recent_days/headline (CLAUDE.md 4.7)
+  test_months: ["2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]  # touched once, at the end
+
+tasks:
+  support_days: 30           # fixed 30-day support (CLAUDE.md 4.6, changed 2026-12-18)
+  query_days: 7              # floor(support/4)
+  stride: 5                  # days between consecutive task starts
+  n_val: 3                   # last Run A tasks held out as meta-validation
+  target_range: [15, 25]     # expected task count; warn (do not change anything) if outside
+
+finetune:
+  recent_days: [30, 45, 60, 90]  # IND fine-tune window grid (CLAUDE.md 4.7 "W"); not the 14-day input window
 
 labels:
   K: 3                       # slope-detection half-window (paper III-A); CLAUDE.md 4.3
