@@ -14,7 +14,7 @@ indicators:
   # model features (CLAUDE.md 4.2)
   atr: 14
   ema: 20
-  macd: [12, 26, 9]          # fast, slow, signal
+  macd: [12, 26]             # fast, slow (MACD line only; no signal/histogram)
   roc: 10
   willr: 14
 

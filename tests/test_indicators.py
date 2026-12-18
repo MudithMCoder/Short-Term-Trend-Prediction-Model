@@ -4,8 +4,8 @@ import pytest
 
 from src.indicators import add_indicators, drop_warmup_nans, willr
 
-CFG = {"indicators": {"atr": 2, "ema": 2, "macd": [2, 3, 2], "roc": 2, "willr": 3}}
-REAL_CFG = {"indicators": {"atr": 14, "ema": 20, "macd": [12, 26, 9], "roc": 10, "willr": 14}}
+CFG = {"indicators": {"atr": 2, "ema": 2, "macd": [2, 3], "roc": 2, "willr": 3}}
+REAL_CFG = {"indicators": {"atr": 14, "ema": 20, "macd": [12, 26], "roc": 10, "willr": 14}}
 
 
 def tiny() -> pd.DataFrame:
@@ -36,10 +36,8 @@ def test_hand_calculated_values():
     # WILLR 3 on day 3: HH = 15, LL = 10, C = 14 -> -100 * (15 - 14) / 5
     assert out["WILLR"].iloc[3] == pytest.approx(-20)
     # MACD 2/3/2 on day 3: EMA2 = 352/27, EMA3 (alpha 1/2: 10, 11, 11, 12.5) = 12.5 -> line 29/54
-    # signal (EMA2 of line, starts at day-2 line 1/9): 1/9 + 2/3*(29/54 - 1/9) = 32/81; hist = 29/54 - 32/81
     assert out["MACD"].iloc[3] == pytest.approx(29 / 54)
-    assert out["MACD_signal"].iloc[3] == pytest.approx(32 / 81)
-    assert out["MACD_hist"].iloc[3] == pytest.approx(29 / 54 - 32 / 81)
+    assert "MACD_signal" not in out and "MACD_hist" not in out
 
 
 def test_input_not_modified():
@@ -66,7 +64,7 @@ def test_willr_range_and_flat_guard():
 def test_drop_warmup_nans():
     out = drop_warmup_nans(add_indicators(random_walk(), REAL_CFG))
     assert not out.isna().any().any()
-    assert out.index[0] == pd.Timestamp("2026-01-01") + pd.Timedelta(days=33)  # MACD signal: 26 + 9 - 2 rows
+    assert out.index[0] == pd.Timestamp("2026-01-01") + pd.Timedelta(days=25)  # MACD line: EMA26 needs 26 rows
     assert (out.index.to_series().diff().dropna() == pd.Timedelta(days=1)).all()  # no calendar gaps
 
     df = add_indicators(random_walk(), REAL_CFG)

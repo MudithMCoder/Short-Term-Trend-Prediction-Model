@@ -18,11 +18,9 @@ def atr(df: pd.DataFrame, n: int) -> pd.Series:
     return tr.ewm(alpha=1 / n, adjust=False, min_periods=n).mean()
 
 
-def macd(close: pd.Series, fast: int, slow: int, signal: int) -> tuple[pd.Series, pd.Series, pd.Series]:
-    """MACD line, signal line, histogram."""
-    line = ema(close, fast) - ema(close, slow)
-    sig = ema(line, signal)
-    return line, sig, line - sig
+def macd(close: pd.Series, fast: int, slow: int) -> pd.Series:
+    """MACD line = EMA(fast) - EMA(slow). Signal/histogram are not computed: not model features."""
+    return ema(close, fast) - ema(close, slow)
 
 
 def roc(close: pd.Series, n: int) -> pd.Series:
@@ -37,12 +35,12 @@ def willr(df: pd.DataFrame, n: int) -> pd.Series:
 
 
 def add_indicators(df: pd.DataFrame, cfg: dict) -> pd.DataFrame:
-    """Return a copy of df with the 5 model indicators plus MACD signal/histogram for diagnostics."""
+    """Return a copy of df with the 5 model indicators."""
     p = cfg["indicators"]
     out = df.copy()
     out["ATR"] = atr(df, p["atr"])
     out["EMA20"] = ema(df["Close"], p["ema"])
-    out["MACD"], out["MACD_signal"], out["MACD_hist"] = macd(df["Close"], *p["macd"])
+    out["MACD"] = macd(df["Close"], *p["macd"])
     out["ROC10"] = roc(df["Close"], p["roc"])
     out["WILLR"] = willr(df, p["willr"])
     return out

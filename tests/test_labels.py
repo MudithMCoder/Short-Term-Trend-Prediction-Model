@@ -4,7 +4,7 @@ import pandas as pd
 from src.indicators import add_indicators
 from src.labels import CLASS_NAMES, add_labels, compute_slope_labels
 
-IND_CFG = {"indicators": {"atr": 14, "ema": 20, "macd": [12, 26, 9], "roc": 10, "willr": 14}, "labels": {"K": 3}}
+IND_CFG = {"indicators": {"atr": 14, "ema": 20, "macd": [12, 26], "roc": 10, "willr": 14}, "labels": {"K": 3}}
 
 
 def ohlc(close: np.ndarray) -> pd.DataFrame:
