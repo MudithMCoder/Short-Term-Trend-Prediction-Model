@@ -6,4 +6,16 @@ data:
   warmup_days: 60            # indicator history before start: 2025-10-02 .. 2025-11-30
   raw_path: data/raw/btc_usd_raw.csv
   clean_path: data/interim/btc_usd_clean.csv
+  indicators_path: data/interim/btc_usd_indicators.csv
   force_refresh: false       # true = ignore the cached raw CSV and download again
+
+indicators:
+  # model features (CLAUDE.md 4.2)
+  atr: 14
+  ema: 20
+  macd: [12, 26, 9]          # fast, slow, signal
+  roc: 10
+  willr: 14
+
+timeline:
+  meta_train_end: 2026-04-30 # meta-training region = data.start .. this date (CLAUDE.md 4.5)
