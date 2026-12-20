@@ -90,6 +90,9 @@ results:
   metrics_md_path: results/metrics.md         # Phase 8: summary table + floors as markdown (for the report)
   monthly_path: results/metrics_by_month.csv  # Phase 8: metrics per variant/seed/month
   compare_path: results/meta_vs_baseline.csv  # Phase 8: META-vs-baseline differences, bootstrap CIs, verdicts
+  backtest_summary_path: results/backtest_summary.csv   # Phase 9: per-run + summary + benchmark rows (column kind)
+  backtest_md_path: results/backtest_summary.md         # Phase 9: backtest tables as markdown (for the report)
+  random_timing_path: results/backtest_random_timing.csv  # Phase 9: circular-shift random-timing percentiles
 
 evaluate:
   n_boot: 2000               # bootstrap resamples of test days for META-vs-baseline confidence intervals
@@ -103,3 +106,13 @@ labels:
 
 backtest:
   commission: 0.001          # per fill (CLAUDE.md 4.12); a round trip costs 2x
+  cash: 10000                # starting cash, USD
+  spread: 0.0                # no spread (stated as a limitation)
+  margin: 1.0                # no leverage
+  fractional_unit: 1.0e-8    # FractionalBacktest: trade in satoshis (1 BTC costs more than the cash)
+  periods:
+    oos: ["2026-05-01", "2026-11-30"]    # main result: every signal from a walk-forward model
+    full: ["2025-12-01", "2026-11-30"]   # the brief's 1-year run; Dec-Apr is IN-SAMPLE (predicted by the May model)
+  in_sample_end: "2026-04-30"            # last in-sample day of the full-year run
+  primary_rule: rise_hold    # frozen 2026-12-20, before any backtest ran (CLAUDE.md 4.12)
+  rules: [rise_hold, rise_any]   # rise_any = sensitivity only, never used to pick anything

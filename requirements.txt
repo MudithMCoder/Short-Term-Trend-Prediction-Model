@@ -1,4 +1,6 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
+backtesting==0.6.6
+bokeh==3.10.2
 ipykernel==7.4.0
 joblib==1.6.0
 matplotlib==3.11.2

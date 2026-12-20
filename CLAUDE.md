@@ -45,14 +45,13 @@ btc-meta-trend/
 │   ├── model.py             # FCN
 │   ├── meta.py              # full (second-order) MAML meta-training
 │   ├── finetune.py          # meta-testing / baselines fine-tuning
-│   ├── evaluate.py          # metrics, confusion matrices, tables
-│   └── predict.py           # load manifest + scaler + models, batch predict (shared with main.py)
+│   └── evaluate.py          # metrics, confusion matrices, tables
 ├── tests/                   # pytest: labels, leakage, shapes, backtest timing
 ├── data/raw/                # cached Yahoo CSV (never silently re-downloaded)
 ├── data/processed/
 ├── models/                  # scaler.joblib, manifest.json, meta/phi_seed{s}.pt, finetuned/{variant}/seed{s}/{YYYY-MM}.pt
-├── results/                 # tables (csv/md), figures, backtest html, runs/{run_id}/config.yaml
-├── main.py                  # backtesting.py script
+├── results/                 # tables (csv/md), figures, runs/{run_id}/config.yaml
+├── main.py                  # loads manifest + scaler + models, predicts, backtests (no predict.py; no backtest code in the notebook; decided 2026-12-20)
 └── report/                  # report.md -> report.pdf, deviations.md, video_outline.md
 ```
 
@@ -66,8 +65,8 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -r requirements.txt
 jupyter lab                                          # open pipeline.ipynb
 pytest -q                                            # run after every src/ change
-python main.py --variant META-UNI-CNN --seed 0 --period oos --rule rise_any   # proposal, see 4.12
-python main.py --variant META-UNI-CNN --seed 0 --period full
+python main.py --variant UNI-CNN --seed 0 --period oos --rule rise_hold            # one run + buy-and-hold row
+python main.py --all                                 # every run, benchmark, table and figure (4.12)
 ```
 
 Core packages: pandas, numpy, torch (CPU is enough), scikit-learn, yfinance, `backtesting==0.6.6`
@@ -227,30 +226,42 @@ No TA-Lib: indicators are written in pandas in `src/indicators.py` so they are t
   (2000 resamples, seed 0) with per-month wins, and a mock-vs-test ranking check. Nothing is chosen in Phase 8.
 
 ### 4.12 Backtest (`main.py`, backtesting.py)
-- **Trading rule (decided):** long when the prediction is rise or rise_plus, flat otherwise. Long-only; hold
-  while the signal stays long; close on the first non-rise prediction. Why: both classes have `delta > 0` (model
-  expects the next-K average above the last-K average), it matches the paper's 2-level merge and the brief's
-  "buy on rise, sell or hold otherwise". Sensitivity row: paper-strict rule (long only on `rise`, `--rule rise_only`).
-  Report it, but never use it to pick anything.
+- **Trading rule (decided 2026-12-20, frozen before any backtest ran):** primary `rise_hold`, decided at day d's
+  close, long-only, never short. Flat + rise -> long; flat + rise_plus/fall/fall_plus -> stay flat (only `rise` opens a
+  trade). Long + rise -> hold and reset the fall counter; long + rise_plus -> sell (the paper's "end of a rising
+  period"); long + fall or fall_plus -> fall counter +1, sell on the 2nd CONSECUTIVE fall-type prediction (fall_plus
+  counts as a fall; a rise resets the counter). Sensitivity: `rise_any` (the brief's literal rule: long on rise or
+  rise_plus, flat otherwise); report it, never use it to pick anything. `rise_only` removed.
 - Signal at day d (uses data up to d's close) fills at **d+1 open**: `trade_on_close=False` (the default). Add a
   test that asserts this.
 - Commission 0.1% per fill (`commission=0.001`). Use `FractionalBacktest` (BTC ~ 1e5 USD per coin, whole-unit
   sizing would distort results). `finalize_trades=True` so an open position at the end is counted.
+  backtesting.py first calls `next()` on bar 1, so the first possible fill is the period's 3rd day for every strategy,
+  buy-and-hold included (checked in the 0.6.6 source, 2026-12-20).
 - `FractionalBacktest` multiplies OHLC inside the strategy by `fractional_unit` (default 1e-8). All our features
   are scale-free, but do not compute features from `self.data` prices anyway: read them from the raw CSV (next bullet).
-- **Model loading (PENDING, proposal to confirm with the user):** in `Strategy.init()` load `models/scaler.joblib`
-  and the per-month models listed in `models/manifest.json`; compute features from the full raw CSV (warm-up
-  included, because the backtest slice alone lacks indicator history); batch-predict each date with the model for
-  its month; align to `self.data.index` and expose with `self.I(...)` so it plots. `next()` only reads the signal.
-  `src/predict.py` does the work for both the notebook and `main.py`. The manifest records variant, seed, month,
-  model path, fine-tune date range, scaler path and config hash.
-- Periods: **out-of-sample** = May-Nov 2026 (walk-forward models). **Full year** = Dec 2025-Nov 2026; Dec-Apr
-  are predicted with the May model, which trained on those days, so label that part **in-sample** everywhere.
-- Benchmark: buy-and-hold over the same period, with the same commission. Report return, buy & hold return,
-  Sharpe, max drawdown, number of trades, win rate, exposure time. Four variants x 3 seeds (mean ± std) for OOS;
-  the headline variant for full year. Save the backtest HTML plots to `results/`.
-- **Costs and sizing (PENDING):** defaults are 0.1% commission, no spread, cash 10,000 USD, `buy()` default size
-  (almost all equity), no leverage.
+- **Model loading (decided 2026-12-20):** all in `main.py`. Features come from the full raw CSV (warm-up included,
+  because the backtest slice alone lacks indicator history) through the src pipeline, then `models/scaler.joblib`
+  (loaded, never refit). Each manifest entry's model (`build_model(chosen_arch)`, `strict=True`) predicts its month,
+  Nov 28-30 included. The target series is passed with `bt.run(target=...)` and exposed with `self.I(...)`;
+  `next()` only reads it. `check_predictions` asserts the OOS predictions equal `results/predictions.csv`
+  (run in `--all`). The manifest records variant, seed, month, model path, fine-tune date range, scaler path and config
+  hash.
+- Periods (decided 2026-12-20): **out-of-sample** = May-Nov 2026 (walk-forward models; the main result). **Full
+  year** = Dec 2025-Nov 2026 (the brief's 1-year run); Dec-Apr are predicted with the May model, which trained on
+  those days, so that part is labelled **in-sample** everywhere, and each full-year run is split at Apr 30 (Dec-Apr
+  vs May-Nov return, an overfitting check). In-sample numbers never enter OOS conclusions.
+- Benchmarks (decided 2026-12-20): buy-and-hold on the same engine with the same commission (backtesting.py's built-in
+  "Buy & Hold Return" ignores commission; reported, labelled); matched-exposure random timing (every distinct non-zero
+  circular shift of a run's own target: same exposure and trade lengths, only the timing moves; percentile of the
+  actual return) for every OOS primary run; label oracle (the rule on y_true; look-ahead upper bound, labelled "not
+  achievable"). Report return, buy & hold return, Sharpe, max drawdown, number of trades, win rate, exposure time,
+  commissions, final equity. Four variants x 3 seeds x 2 rules (mean ± std) for OOS; the headline variant x 3 seeds
+  for the full year. Summary in `results/backtest_summary.{csv,md}`, equity figure `results/figures/phase9_equity.png`
+  (no HTML plots; removed 2026-12-21).
+- **Costs and sizing (decided 2026-12-20):** 0.1% commission per fill, no spread, cash 10,000 USD, `buy()` default
+  size (almost all equity), margin 1 (no leverage), `fractional_unit` 1e-8 (satoshis). No spread/slippage is a stated
+  limitation.
 
 ## 5. Leakage checklist (`tests/test_leakage.py` covers the checkable ones)
 1. Truncation test: features computed on data cut at date t equal the full-data features at t.
@@ -344,8 +355,6 @@ what was skipped and any risk, mark known limits with `shortcut: <limit>, <when 
   idea and timeline (60s), results (45s), live `python main.py` run and backtest plot (45s), lessons (15s).
 
 ## 10. Pending decisions (ask the user; do not decide silently)
-- Model loading inside `main.py`: proposal in 4.12.
-- Costs and sizing: defaults in 4.12.
 - Exact data dates: defaults in 4.1 (confirm before the first download).
 
 ## 11. Learnings
@@ -371,3 +380,6 @@ what was skipped and any risk, mark known limits with `shortcut: <limit>, <when 
 - 2026-12-20: the mock month (April) picked a baseline, UNI-CNN, as headline variant (META-UNI-CNN 0.268 vs 0.289
   macro-F1 on 27 targets); every META-IND setting with recent_days 30-60 (and several IND ones) collapsed to always
   predicting fall on April, so only 90-day IND windows were usable.
+- 2026-12-20: the Phase 9 trading rule (rise_hold), periods, costs and benchmarks were frozen before any backtest ran;
+  the models are long only 13-48% of OOS days (variant means 17-39%, rise_hold) in a falling market (buy-and-hold
+  -23.9%), so matched-exposure random timing, not buy-and-hold, is the skill test.
