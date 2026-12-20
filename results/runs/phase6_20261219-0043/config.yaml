@@ -1,0 +1,79 @@
+data:
+  ticker: BTC-USD
+  interval: 1d
+  start: 2025-12-01          # first day of the main (official) year
+  end: 2026-11-30            # last day of the main year, inclusive
+  warmup_days: 60            # indicator history before start: 2025-10-02 .. 2025-11-30
+  raw_path: data/raw/btc_usd_raw.csv
+  clean_path: data/interim/btc_usd_clean.csv
+  indicators_path: data/interim/btc_usd_indicators.csv
+  labeled_path: data/interim/btc_usd_labeled.csv
+  model_table_path: data/processed/btc_usd_model_table.csv
+  ohlcv_path: data/processed/btc_usd_ohlcv.csv   # raw prices for backtesting.py
+  windows_path: data/processed/btc_usd_windows.npz  # scaled (N, W, F) windows + y + dates (Phase 3)
+  force_refresh: false       # true = ignore the cached raw CSV and download again
+
+indicators:
+  # model features (CLAUDE.md 4.2)
+  atr: 14
+  ema: 20
+  macd: [12, 26]             # fast, slow (MACD line only; no signal/histogram)
+  roc: 10
+  willr: 14
+
+features:
+  window: 14                 # days per sample (CLAUDE.md 4.5; paper uses 22)
+  FEATURES: [Open, High, Low, Close, ATR, EMA20, MACD, ROC10, WILLR]   # model input order; no new columns (brief)
+  PRICE_SCALED: [Open, High, Low, Close, ATR, EMA20, MACD]            # USD-valued: divided by the window's last Close
+  clip: 5                    # RobustScaler output clipped to [-clip, clip] (CLAUDE.md 4.4)
+
+seeds: [0, 1, 2]             # every experiment runs on these (CLAUDE.md 4.11)
+
+model:
+  n_classes: 4               # fall_plus, fall, rise, rise_plus (src/labels.py CLASS_NAMES)
+  grid:                      # CLAUDE.md 4.9 search: 2 x 2 x 2 = 8 architectures
+    filters: [[16, 32, 16], [32, 64, 32]]
+    kernels: [[7, 5, 3], [5, 3, 3]]
+    dropout: [0.2, 0.4]
+
+models:
+  scaler_path: models/scaler.joblib  # fitted once on meta-training-region windows; loaded everywhere else
+  meta_dir: models/meta     # phi_seed{s}.pt + meta_info.json
+
+meta:
+  retrain: true             # false = load saved results/phi instead of re-running (CLAUDE.md 2: Restart & Run All)
+  tasks_per_step: 8         # tasks sampled (without replacement) per outer step
+  max_outer_steps: 300      # early-stopping cap (paper: fixed 100)
+  eval_every: 5             # outer steps between meta-validation evaluations
+  patience: 20              # evaluations without val-loss improvement before stopping (= 100 outer steps)
+  beta: 1.0e-4              # outer Adam lr (paper Table IV)
+  outer_cosine: true        # CosineAnnealingLR on the outer Adam, T_max = max_outer_steps (paper Table IV)
+  class_weight_cap: 3       # support-loss class-weight cap (CLAUDE.md 4.6)
+  tie_tol: 0.01             # macro-F1 differences below this count as a tie -> lower val loss wins (CLAUDE.md 4.10)
+  stage1: {alpha: 1.0e-2, inner_steps: 3}          # architecture search setting (CLAUDE.md 4.10)
+  grid: {alpha: [1.0e-4, 1.0e-3, 1.0e-2], inner_steps: [1, 3, 5]}   # stage-2 search
+  chosen: null              # filled in after the search (arch, alpha, inner_steps, beta); frozen for later phases
+  best_steps: null          # Run A best outer step per seed; Run B trains exactly this many steps
+
+timeline:
+  meta_train_end: 2026-04-30 # meta-training region = data.start .. this date (CLAUDE.md 4.5)
+  mock_month: "2026-04"     # practice test month for choosing epochs/recent_days/headline (CLAUDE.md 4.7)
+  test_months: ["2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]  # touched once, at the end
+
+tasks:
+  support_days: 30           # fixed 30-day support (CLAUDE.md 4.6, changed 2026-12-18)
+  query_days: 7              # floor(support/4)
+  stride: 5                  # days between consecutive task starts
+  n_val: 3                   # last Run A tasks held out as meta-validation
+  target_range: [15, 25]     # expected task count; warn (do not change anything) if outside
+
+finetune:
+  recent_days: [30, 45, 60, 90]  # IND fine-tune window grid (CLAUDE.md 4.7 "W"); not the 14-day input window
+
+labels:
+  K: 3                       # slope-detection half-window (paper III-A); CLAUDE.md 4.3
+  quality_Ks: [2, 3, 4, 5]   # candidates in the label-quality table
+  sample_month: 2026-02      # month shown in the coloured-label plot (inside the meta-training region)
+
+backtest:
+  commission: 0.001          # per fill (CLAUDE.md 4.12); a round trip costs 2x
