@@ -30,3 +30,4 @@ One line per deviation, added when it is made.
 - Fine-tuning lr gamma = 1e-3 (paper 1e-4), and fine-tune epochs chosen from {10, 30, 50} on the mock month (paper: fixed 50).
 - Fine-tuning uses mini-batches of 32, capped class weights, and recalibrates BatchNorm running statistics on the training windows after training; the paper states none of these.
 - Individual vs universal: the paper means one stock vs all stocks; with one asset, individual = the most recent 30-90 days, universal = all labelled history before the month.
+- Primary metric: macro-F1 (the classes are imbalanced); the paper's accuracy, balanced accuracy and weighted F1, plus 2-level accuracy (Table VI), are all reported too.

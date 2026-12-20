@@ -222,6 +222,9 @@ No TA-Lib: indicators are written in pandas in `src/indicators.py` so they are t
 - 4x4 confusion matrices per variant (seed 0, plus the seed-summed one) and per-month accuracy plot.
 - Results table rows: IND-CNN, META-IND-CNN, UNI-CNN, META-UNI-CNN. Save to `results/metrics.csv` and `.md`.
 - **Headline variant** = best on the mock month, decided before looking at test months; written to `config.yaml`.
+- Also (decided 2026-12-20): per-class recall, prediction-class distribution with a collapse flag (>= 90% one class),
+  floors (majority class, always-fall, majority direction for 2-level), META-vs-baseline paired day-bootstrap 95% CIs
+  (2000 resamples, seed 0) with per-month wins, and a mock-vs-test ranking check. Nothing is chosen in Phase 8.
 
 ### 4.12 Backtest (`main.py`, backtesting.py)
 - **Trading rule (decided):** long when the prediction is rise or rise_plus, flat otherwise. Long-only; hold
@@ -365,3 +368,6 @@ what was skipped and any risk, mark known limits with `shortcut: <limit>, <when 
 - 2026-12-20: after fine-tuning, BN running stats are recalibrated exactly on the training windows (momentum=None, one
   pass), because phi's stats were never updated and short IND trainings barely move them; the Run A phi (mock month)
   is rebuilt deterministically instead of saved, with a hard check that its best steps equal meta.best_steps.
+- 2026-12-20: the mock month (April) picked a baseline, UNI-CNN, as headline variant (META-UNI-CNN 0.268 vs 0.289
+  macro-F1 on 27 targets); every META-IND setting with recent_days 30-60 (and several IND ones) collapsed to always
+  predicting fall on April, so only 90-day IND windows were usable.

@@ -86,6 +86,15 @@ finetune:
 results:
   predictions_path: results/predictions.csv   # test-month predictions, every variant/seed/date
   mock_path: results/mock_selection.csv       # mock-month (April) selection table
+  metrics_path: results/metrics.csv           # Phase 8: per-seed + summary metrics (column kind)
+  metrics_md_path: results/metrics.md         # Phase 8: summary table + floors as markdown (for the report)
+  monthly_path: results/metrics_by_month.csv  # Phase 8: metrics per variant/seed/month
+  compare_path: results/meta_vs_baseline.csv  # Phase 8: META-vs-baseline differences, bootstrap CIs, verdicts
+
+evaluate:
+  n_boot: 2000               # bootstrap resamples of test days for META-vs-baseline confidence intervals
+  boot_seed: 0               # fixed, so the intervals are reproducible
+  collapse_share: 0.9        # flag a variant/seed whose predictions are >= 90% one class
 
 labels:
   K: 3                       # slope-detection half-window (paper III-A); CLAUDE.md 4.3
