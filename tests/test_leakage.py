@@ -97,3 +97,76 @@ def test_item7_chronological_order():
         assert (np.diff(t["support_idx"]) > 0).all() and (np.diff(t["query_idx"]) > 0).all()
     tr, ev = train_eval_split(DATES, Y, FIRST_TEST, TL.loc["test 2026-05", "eval_end"], TASK_CFG, None)
     assert (np.diff(tr) > 0).all() and (np.diff(ev) > 0).all()
+
+
+# --- items 4-6: fine-tuning (Phase 7) ---
+import json  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+import pytest  # noqa: E402
+import torch  # noqa: E402
+
+import src.finetune as ft  # noqa: E402
+from src.config import load_config  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_items4_6_mock_selection_uses_only_pre_test_data_and_run_a_phi(monkeypatch, tmp_path):
+    cfg = TASK_CFG | {"seeds": [0, 1], "finetune": {"epochs": [10, 30], "recent_days": [30, 90]},
+                      "results": {"mock_path": str(tmp_path / "mock.csv")}}
+    Xt = torch.arange(len(DATES), dtype=torch.float32).view(-1, 1, 1)  # each window carries its own index
+    seen = []
+
+    def fake_finetune(init_state, X_train, y_train, epochs, cfg, seed):
+        seen.append({"init": init_state, "seed": seed, "train": DATES[X_train[:, 0, 0].long().numpy()]})
+        return None
+
+    def fake_predict(model, X):
+        seen[-1]["eval"] = DATES[X[:, 0, 0].long().numpy()]
+        return np.zeros(len(X), dtype=int), np.full((len(X), 4), 0.25)
+
+    def no_run_b(path, *a, **k):
+        raise AssertionError(f"mock month must not load {path}")
+
+    monkeypatch.setattr(ft, "finetune", fake_finetune)
+    monkeypatch.setattr(ft, "predict", fake_predict)
+    monkeypatch.setattr(torch, "load", no_run_b)
+    run_a = {s: {"run_a_phi_seed": s} for s in cfg["seeds"]}
+    ft.mock_selection(cfg, Xt, torch.tensor(Y), DATES, Y, run_a)
+
+    assert len(seen) == 2 * 2 * 2 * 2 + 2 * 2 * 2  # IND variants x epochs x recent_days x seeds + UNI
+    for s in seen:
+        assert s["train"].max() <= pd.Timestamp("2026-03-28") and s["eval"].max() <= pd.Timestamp("2026-04-27")
+        assert s["init"] is None or s["init"] is run_a[s["seed"]]
+    assert sum(s["init"] is not None for s in seen) == len(seen) // 2  # META variants are half of the runs
+
+
+def test_items4_5_manifest_gaps_and_init():
+    path = ROOT / "models/manifest.json"
+    if not path.exists():
+        pytest.skip("models/manifest.json not built yet (Phase 7 test months)")
+    cfg, entries = load_config(ROOT / "config.yaml"), json.loads(path.read_text())
+    K = cfg["labels"]["K"]
+    assert len(entries) == len(ft.VARIANTS) * len(cfg["seeds"]) * len(cfg["timeline"]["test_months"])
+    for e in entries:
+        month_start = pd.Timestamp(e["month"])
+        assert pd.Timestamp(e["train_end"]) <= last_train_target(month_start, K) < pd.Timestamp(e["eval_start"])
+        assert pd.Timestamp(e["eval_start"]) == month_start
+        assert e["init"] == (f"run_b_phi_seed{e['seed']}" if ft.is_meta(e["variant"]) else "random")
+
+
+def test_item9_predictions_unlabelled_rows_never_scored():
+    path = ROOT / "results/predictions.csv"
+    if not path.exists():
+        pytest.skip("results/predictions.csv not built yet (Phase 7 test months)")
+    cfg = load_config(ROOT / "config.yaml")
+    z = np.load(ROOT / cfg["data"]["windows_path"])
+    y_by_date = pd.Series(z["y"], index=pd.DatetimeIndex(z["dates"]))
+    pred = pd.read_csv(path, parse_dates=["date"])
+    assert (pred["y_true"].to_numpy() == y_by_date.loc[pred["date"]].to_numpy()).all()
+    assert (pred["y_true"] == -1).any()  # Nov 28-30 are predicted (for the backtest) ...
+    for _, g in pred.groupby(["variant", "seed"]):
+        lab = g[g["y_true"] >= 0]
+        assert ft.score(g["y_true"], g["y_pred"], g[ft.PROB_COLS].to_numpy()) == \
+            ft.score(lab["y_true"], lab["y_pred"], lab[ft.PROB_COLS].to_numpy())  # ... but never scored

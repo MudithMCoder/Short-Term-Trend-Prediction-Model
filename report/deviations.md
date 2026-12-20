@@ -27,3 +27,6 @@ One line per deviation, added when it is made.
   inner loop is not used.
 - BatchNorm uses batch statistics inside the inner loop and on query/validation batches (standard in MAML); running
   statistics are re-estimated during fine-tuning.
+- Fine-tuning lr gamma = 1e-3 (paper 1e-4), and fine-tune epochs chosen from {10, 30, 50} on the mock month (paper: fixed 50).
+- Fine-tuning uses mini-batches of 32, capped class weights, and recalibrates BatchNorm running statistics on the training windows after training; the paper states none of these.
+- Individual vs universal: the paper means one stock vs all stocks; with one asset, individual = the most recent 30-90 days, universal = all labelled history before the month.

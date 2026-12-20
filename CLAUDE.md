@@ -147,7 +147,8 @@ No TA-Lib: indicators are written in pandas in `src/indicators.py` so they are t
   pass (torch.func.functional_call), so no copied model or inner optimiser breaks the link to phi (eq. 2). Compute the
   unweighted query loss at theta_n. Meta-loss = mean of the query losses over the 8 tasks (eq. 3; the mean is the
   paper's sum scaled by 1/8). Backpropagate the meta-loss to phi (second-order terms included) and step phi with Adam,
-  lr beta (eq. 4).
+  lr beta (eq. 4) and CosineAnnealingLR (Table IV). Inner steps stay plain SGD as written in eq. (2); validation
+  predicts with BN batch statistics and dropout off.
   - BatchNorm in the functional loop: pass per-task copies of the BN buffers to functional_call so inner loops never
     overwrite phi's running statistics. Use batch statistics (train mode) in the inner and query passes, as is
     standard in MAML implementations; running statistics are re-estimated during fine-tuning (4.7). If this proves
@@ -162,7 +163,8 @@ No TA-Lib: indicators are written in pandas in `src/indicators.py` so they are t
   setting competes fairly; changed 2026-12-18); beta starts at 1e-4 with Adam (try 1e-3 only if the validation loss
   barely moves). Paper (Table IV): 5 inner epochs, 100 outer steps, alpha = beta = gamma = 1e-4, Adam +
   CosineAnnealingLR for all models. Note the deviations (early stopping up to 300 steps, searched alpha and inner
-  steps; outer CosineAnnealingLR to be decided in Phase 6) in report/deviations.md when meta.py is written.
+  steps; outer CosineAnnealingLR with T_max = 300 (max outer steps) in both Run A and Run B, so Run B follows the same
+  lr path up to Run A's best step; decided 2026-12-18) in report/deviations.md when meta.py is written.
 - Support loss uses class weights (inverse frequency, normalised to mean 1, capped at 3). Query loss is unweighted
   (natural class mix). Weights are computed per support set over the classes present; a class absent from a
   support set gets weight 0 (it contributes no loss), and the mean-1 normalisation is over present classes only.
@@ -171,7 +173,8 @@ No TA-Lib: indicators are written in pandas in `src/indicators.py` so they are t
   2026-12-18: with stride 5 the last training task's query overlapped the validation query; expected 12 training + 3
   validation tasks). Overlap between validation support sets and training data is allowed: support is adaptation data
   from the past, as in meta-testing. Only validation query days must be unseen; track their post-adaptation query
-  loss; patience 20 evaluations, max 300 outer steps; keep the best phi.
+  loss; patience 20 evaluations (one evaluation every 5 outer steps, plus step 0), max 300 outer steps; keep the best
+  phi.
 - Two runs per seed so the mock month stays clean:
   - **Run A (selection):** tasks with targets <= Mar 28 only. Use it for the hyperparameter search (4.10) and
     for the mock-month choices in 4.7.
@@ -188,6 +191,11 @@ No TA-Lib: indicators are written in pandas in `src/indicators.py` so they are t
   averaged over 3 seeds. Never chosen on test months.
 - Adaptation note for the report: in the paper "individual" vs "universal" means one stock vs all stocks; with
   one asset it becomes recent window vs all history.
+- Fine-tune details (decided 2026-12-20): mini-batches of 32 shuffled within the training set, CosineAnnealingLR
+  stepped per epoch (T_max = epochs), class weights from the training labels (cap 3), BN running stats recalibrated
+  exactly on the training windows after fine-tuning; Run A phi is rebuilt deterministically for the mock month (best
+  steps must match meta.best_steps); headline variant and per-variant epochs/recent_days chosen on the mock month with
+  the meta.tie_tol rule.
 
 ### 4.8 Baselines
 - **IND-CNN** (recent window) and **UNI-CNN** (all past): random init, otherwise identical (same model, data,
@@ -350,3 +358,10 @@ what was skipped and any risk, mark known limits with `shortcut: <limit>, <when 
   second one recent_days.
 - 2026-12-18: paper Table IV: Adam + CosineAnnealingLR for ALL models incl. meta-training, so Adam on phi is not a
   deviation; eq. (4) only shows the plain-gradient form.
+- 2026-12-18: BN running stats in phi are never updated during meta-training (cloned buffers), so meta-validation must
+  use batch statistics; fine-tuning re-estimates running stats.
+- 2026-12-20: Phase 6 search: all 51 Run A runs hit the 300-step cap; chosen alpha 1e-4 / 1 inner step (paper's alpha) -> little inner adaptation; check META vs baselines in Phase 7. A second full run gave identical histories (deterministic).
+- 2026-12-20: freeze meta.chosen in config.yaml straight after the search; while it is null, Restart & Run All re-runs the ~1h45m search.
+- 2026-12-20: after fine-tuning, BN running stats are recalibrated exactly on the training windows (momentum=None, one
+  pass), because phi's stats were never updated and short IND trainings barely move them; the Run A phi (mock month)
+  is rebuilt deterministically instead of saved, with a hard check that its best steps equal meta.best_steps.

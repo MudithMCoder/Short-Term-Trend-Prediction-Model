@@ -39,6 +39,9 @@ model:
 models:
   scaler_path: models/scaler.joblib  # fitted once on meta-training-region windows; loaded everywhere else
   meta_dir: models/meta     # phi_seed{s}.pt + meta_info.json
+  finetuned_dir: models/finetuned   # {variant}/seed{s}/{YYYY-MM}.pt, one fine-tuned model per variant/seed/month
+  manifest_path: models/manifest.json   # one entry per fine-tuned model (read by main.py)
+  run_a_phi: models/meta/run_a_phi_seed{seed}.pt   # rebuilt Run A phi (targets <= Mar 28): mock month only
 
 meta:
   retrain: false            # false = load saved results/phi instead of re-running (CLAUDE.md 2: Restart & Run All)
@@ -69,6 +72,20 @@ tasks:
 
 finetune:
   recent_days: [30, 45, 60, 90]  # IND fine-tune window grid (CLAUDE.md 4.7 "W"); not the 14-day input window
+  epochs: [10, 30, 50]       # fine-tune epochs grid, chosen on the mock month (CLAUDE.md 4.7; paper fixed 50)
+  gamma: 1.0e-3              # fine-tune Adam lr (paper 1e-4)
+  batch_size: 32             # mini-batches shuffled within the training set only (leakage item 7)
+  retrain: false             # false = load saved fine-tuned models/predictions
+  chosen:                    # per variant {epochs, recent_days}; frozen 2026-12-20 after the mock month (user OK)
+    IND-CNN: {epochs: 30, recent_days: 90}
+    META-IND-CNN: {epochs: 10, recent_days: 90}
+    UNI-CNN: {epochs: 30, recent_days: null}
+    META-UNI-CNN: {epochs: 30, recent_days: null}
+  headline: UNI-CNN          # best variant on the mock month; frozen 2026-12-20 before any test month
+
+results:
+  predictions_path: results/predictions.csv   # test-month predictions, every variant/seed/date
+  mock_path: results/mock_selection.csv       # mock-month (April) selection table
 
 labels:
   K: 3                       # slope-detection half-window (paper III-A); CLAUDE.md 4.3
