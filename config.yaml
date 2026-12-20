@@ -20,6 +20,11 @@ indicators:
   macd: [12, 26]             # fast, slow (MACD line only; no signal/histogram)
   roc: 10
   willr: 14
+  corr_only:                 # Table II indicators used ONLY for the selection diagram, never as model inputs
+    mom: [6, 12]             # MOM6, MOM12
+    ma: [5, 10]              # MA5, MA10
+    cci: 20                  # paper gives no period; common default
+    smi: [14, 3, 3]          # paper gives no periods; common default (lookback, first and second EMA smoothing)
 
 features:
   window: 14                 # days per sample (CLAUDE.md 4.5; paper uses 22)

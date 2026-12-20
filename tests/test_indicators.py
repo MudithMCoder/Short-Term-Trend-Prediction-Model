@@ -71,3 +71,50 @@ def test_drop_warmup_nans():
     df.iloc[50, df.columns.get_loc("ATR")] = np.nan  # NaN after warm-up
     with pytest.raises(ValueError, match="NaN after warm-up"):
         drop_warmup_nans(df)
+
+
+# ---------- Phase 2d: Table II indicators for the selection diagram ----------
+from src.indicators import MODEL_INDICATORS, cci, mom, sma, smi, table2_scale_free  # noqa: E402
+
+T2_CFG = {"indicators": REAL_CFG["indicators"] | {"corr_only": {"mom": [6, 12], "ma": [5, 10], "cci": 20,
+                                                                 "smi": [14, 3, 3]}}}
+
+
+def test_mom_sma_cci_hand_values():
+    c = tiny()["Close"]
+    assert mom(c, 2).iloc[3] == pytest.approx(14 - 12)
+    assert sma(c, 3).iloc[3] == pytest.approx(37 / 3)
+    assert np.isnan(sma(c, 3).iloc[1])
+    v = pd.Series([1.0, 2.0, 6.0])
+    # TP = [1, 2, 6], mean 3, mean |TP - 3| = 2 -> (6 - 3) / (0.015 * 2) = 100
+    assert cci(pd.DataFrame({"High": v, "Low": v, "Close": v}), 3).iloc[2] == pytest.approx(100)
+
+
+def test_cci_smi_finite_and_flat_guard():
+    rw = random_walk()
+    for s in (cci(rw, 20).iloc[19:], smi(rw, 14, 3, 3).iloc[17:]):
+        assert np.isfinite(s).all()
+    flat = pd.DataFrame({"High": 5.0, "Low": 5.0, "Close": 5.0}, index=range(30))
+    assert cci(flat, 20).isna().all() and smi(flat, 14, 3, 3).isna().all()  # zero range -> NaN, never inf
+
+
+def test_table2_no_look_ahead():
+    df = random_walk()
+    full = table2_scale_free(df, T2_CFG)
+    assert list(full.columns) == ["ATR", "EMA20", "MOM6", "MOM12", "MA5", "MA10", "CCI", "MACD", "SMI", "ROC10",
+                                  "WILLR"]
+    for t in [40, 60, 79]:
+        pd.testing.assert_series_equal(table2_scale_free(df.iloc[: t + 1], T2_CFG).iloc[-1], full.iloc[t])
+
+
+def test_table2_scale_invariant():
+    df = random_walk()
+    big = df.copy()
+    big[["Open", "High", "Low", "Close"]] *= 1000
+    a, b = table2_scale_free(df, T2_CFG), table2_scale_free(big, T2_CFG)
+    assert a.notna().any().all() and np.allclose(a, b, equal_nan=True)
+
+
+def test_model_indicators_unchanged():
+    assert MODEL_INDICATORS == ["ATR", "EMA20", "MACD", "ROC10", "WILLR"]
+    assert list(add_indicators(tiny(), CFG).columns) == ["Open", "High", "Low", "Close", "Volume"] + MODEL_INDICATORS

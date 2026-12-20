@@ -34,6 +34,30 @@ def willr(df: pd.DataFrame, n: int) -> pd.Series:
     return -100 * (hh - df["Close"]) / (hh - ll).replace(0, np.nan)
 
 
+def mom(close: pd.Series, n: int) -> pd.Series:
+    """Momentum: price change over n days (USD)."""
+    return close - close.shift(n)
+
+
+def sma(s: pd.Series, n: int) -> pd.Series:
+    """Simple moving average over the last n rows; NaN until n observations."""
+    return s.rolling(n, min_periods=n).mean()
+
+
+def cci(df: pd.DataFrame, n: int) -> pd.Series:
+    """Commodity Channel Index: (TP - SMA_n(TP)) / (0.015 * mean absolute deviation of TP); flat window -> NaN."""
+    tp = (df["High"] + df["Low"] + df["Close"]) / 3
+    mad = tp.rolling(n, min_periods=n).apply(lambda x: np.abs(x - x.mean()).mean(), raw=True)
+    return (tp - sma(tp, n)) / (0.015 * mad.replace(0, np.nan))
+
+
+def smi(df: pd.DataFrame, n: int, s1: int, s2: int) -> pd.Series:
+    """Stochastic Momentum Index, about [-100, 100]: double-smoothed close-to-midpoint over half the range."""
+    hh, ll = df["High"].rolling(n, min_periods=n).max(), df["Low"].rolling(n, min_periods=n).min()
+    d, r = df["Close"] - (hh + ll) / 2, hh - ll
+    return 100 * ema(ema(d, s1), s2) / (0.5 * ema(ema(r, s1), s2)).replace(0, np.nan)  # zero range -> NaN
+
+
 def add_indicators(df: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     """Return a copy of df with the 5 model indicators."""
     p = cfg["indicators"]
@@ -44,6 +68,24 @@ def add_indicators(df: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     out["ROC10"] = roc(df["Close"], p["roc"])
     out["WILLR"] = willr(df, p["willr"])
     return out
+
+
+TABLE2_FAMILIES = {  # paper Table II by family (CLAUDE.md 4.2); the model keeps one per family (MODEL_INDICATORS)
+    "volatility": ["ATR"], "trend": ["EMA20", "MA5", "MA10"], "momentum": ["MACD", "MOM6", "MOM12"],
+    "rate of change": ["ROC10"], "oscillators": ["WILLR", "CCI", "SMI"]}
+
+
+def table2_scale_free(df: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """All 11 Table II indicators in scale-free form (selection diagram only), so BTC's price level cannot drive
+    their correlations. USD-valued ones are divided by Close; MAs and EMA become distance from Close."""
+    p, q, c = cfg["indicators"], cfg["indicators"]["corr_only"], df["Close"]
+    (m1, m2), (a1, a2) = q["mom"], q["ma"]
+    return pd.DataFrame({
+        "ATR": atr(df, p["atr"]) / c, "EMA20": ema(c, p["ema"]) / c - 1,
+        "MOM6": mom(c, m1) / c, "MOM12": mom(c, m2) / c,
+        "MA5": sma(c, a1) / c - 1, "MA10": sma(c, a2) / c - 1,
+        "CCI": cci(df, q["cci"]), "MACD": macd(c, *p["macd"]) / c, "SMI": smi(df, *q["smi"]),
+        "ROC10": roc(c, p["roc"]), "WILLR": willr(df, p["willr"])}, index=df.index)
 
 
 def warmup_report(df: pd.DataFrame, cols: list[str], main_start) -> pd.DataFrame:

@@ -94,9 +94,15 @@ No TA-Lib: indicators are written in pandas in `src/indicators.py` so they are t
 - ATR14 (Wilder smoothing, alpha 1/14), EMA20 (`ewm(span=20, adjust=False)`), MACD 12/26 (line = EMA12 - EMA26 only; no signal line or
   histogram, changed 2026-12-18), ROC10 = `100 * (C / C.shift(10) - 1)`, WILLR14 = `-100 * (HH14 - C) / (HH14 - LL14)`.
 - No `center=True`, no `bfill`, no negative shifts. After warm-up, assert zero NaN inside the official year.
-- Justification (written argument, no correlation heatmap; removed 2026-12-18): one indicator per family from
-  Table II: volatility (ATR), trend (EMA20; MA5/MA10 are redundant with it), momentum (MACD), rate of change
-  (ROC10; MOM6/12 are nearly the same signal unscaled), oscillator (WILLR; overlaps CCI/SMI).
+- Justification (written argument backed by a Spearman heatmap of the 11 Table II indicators, scale-free,
+  meta-training rows; heatmap re-added 2026-12-21): one indicator per family from
+  Table II: volatility (ATR), trend (EMA20), momentum (MACD), rate of change (ROC10), oscillator (WILLR).
+  Phase 2d evidence (Spearman |rho|, scale-free, 151 meta-training rows; covered = |rho| >= 0.7): supported for MA10 vs
+  EMA20 (0.86), CCI vs WILLR (0.91), SMI vs WILLR (0.86) and MOM12 vs ROC10 (0.83); only partly for MA5 vs EMA20 (0.66;
+  covered by WILLR, 0.72) and MOM6 vs ROC10 (0.68; covered by WILLR, 0.80); weak inside the momentum family (MOM6/MOM12
+  vs MACD 0.41/0.62). The five are only partly complementary (EMA20, ROC10, WILLR pairwise 0.84). Kept unchanged:
+  one paper family each, locked design.
+  Implemented 2026-12-21: Phase 2d in the notebook, results/indicator_corr.csv, results/figures/phase2d_corr.png.
 
 ### 4.3 Labels (slope detection, paper section III-A, Table I)
 - `B = mean(C[d-K+1..d])`, `F = mean(C[d+1..d+K])`, `delta = F - B`; `mu`, `sigma` = mean and population std of
@@ -383,3 +389,6 @@ what was skipped and any risk, mark known limits with `shortcut: <limit>, <when 
 - 2026-12-20: the Phase 9 trading rule (rise_hold), periods, costs and benchmarks were frozen before any backtest ran;
   the models are long only 13-48% of OOS days (variant means 17-39%, rise_hold) in a falling market (buy-and-hold
   -23.9%), so matched-exposure random timing, not buy-and-hold, is the skill test.
+- 2026-12-21: Phase 2d (Spearman, scale-free, 151 meta-training rows): strongest dropped-vs-kept rho CCI vs WILLR 0.91;
+  weakest MOM6 vs MACD 0.41 (momentum family not supported inside the family; MOM6/12 are covered by WILLR/EMA20/ROC10
+  instead). The five are only partly complementary: EMA20, ROC10, WILLR pairwise |rho| 0.84.

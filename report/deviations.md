@@ -32,3 +32,4 @@ One line per deviation, added when it is made.
 - Individual vs universal: the paper means one stock vs all stocks; with one asset, individual = the most recent 30-90 days, universal = all labelled history before the month.
 - Primary metric: macro-F1 (the classes are imbalanced); the paper's accuracy, balanced accuracy and weighted F1, plus 2-level accuracy (Table VI), are all reported too.
 - Trading: one asset, long-only rule (buy on 'rise'; sell on 'rise_plus' or two consecutive fall predictions; fills at the next open; 0.1% commission per fill); the paper's weighted portfolio over many predicted-rise stocks does not apply to a single asset.
+- CCI and SMI periods (CCI 20, SMI 14/3/3) are not given in the paper; common defaults are used, only for the indicator-selection correlation diagram.
