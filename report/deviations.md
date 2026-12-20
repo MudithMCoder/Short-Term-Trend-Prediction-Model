@@ -18,3 +18,12 @@ One line per deviation, added when it is made.
   time-series FCN layout (Wang et al., 2017) is used, scaled down to 16-64 filters and kernels 7/5/3 or 5/3/3 (about
   4k-19k parameters) for ~360 samples.
 - Input: 9 features per day (the paper uses 15); the window length is covered above.
+- Meta-training length: early stopping on 3 held-out meta-validation tasks (eval every 5 steps, patience 20, max 300
+  outer steps) instead of a fixed 100 steps; the paper has no meta-validation.
+- Meta-training hyperparameters searched on meta-validation (alpha in {1e-4, 1e-3, 1e-2} x inner steps in {1, 3, 5},
+  8 architectures) instead of the paper's fixed alpha = 1e-4 and 5 inner epochs.
+- Each outer step uses 8 randomly sampled tasks (the paper loops over all stocks).
+- Inner loop: plain SGD steps as written in eq. (2); Table IV lists Adam for all models, but a differentiable Adam
+  inner loop is not used.
+- BatchNorm uses batch statistics inside the inner loop and on query/validation batches (standard in MAML); running
+  statistics are re-estimated during fine-tuning.
